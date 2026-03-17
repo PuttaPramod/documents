@@ -1,0 +1,54 @@
+# Install (only needed in a fresh environment / notebook)
+# !pip install qiskit qiskit-aer
+
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+
+# Oracle for f(x)
+def deutsch_oracle(qc, kind="balanced"):
+    if kind == "balanced":
+        # f(x) = x  → |x,y⟩ → |x, y ⊕ x⟩
+        qc.cx(0, 1)
+
+    elif kind == "constant0":
+        # f(x) = 0 → identity (do nothing)
+        pass
+
+    elif kind == "constant1":
+        # f(x) = 1 → flip ancilla
+        qc.x(1)
+
+    else:
+        raise ValueError("kind must be 'balanced', 'constant0', or 'constant1'")
+
+
+def deutsch(kind="balanced"):
+    qc = QuantumCircuit(2, 1)
+
+    # Prepare ancilla |1>
+    qc.x(1)
+
+    # Apply Hadamard to both qubits
+    qc.h([0, 1])
+
+    # Apply oracle
+    deutsch_oracle(qc, kind)
+
+    # Interference on query qubit
+    qc.h(0)
+
+    # Measure query qubit
+    qc.measure(0, 0)
+
+    # Run on simulator
+    backend = AerSimulator()
+    result = backend.run(qc, shots=1024).result()
+    counts = result.get_counts()
+
+    print(f"Deutsch ({kind}) counts:", counts)
+    return qc
+
+
+# Test with balanced oracle
+qc = deutsch("balanced")
+print(qc)

@@ -1,0 +1,81 @@
+import tensorflow as tf
+import tensorflow_datasets as tfds
+import numpy as np
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense, Dropout
+
+# =========================
+# 1. Load Dataset (NO 403 ERROR)
+# =========================
+IMG_HEIGHT = 150
+IMG_WIDTH = 150
+BATCH_SIZE = 32
+
+(train_ds, val_ds), ds_info = tfds.load(
+    "cats_vs_dogs",
+    split=["train[:80%]", "train[80%:]"],
+    as_supervised=True,
+    with_info=True
+)
+
+# =========================
+# 2. Preprocessing
+# =========================
+def preprocess(image, label):
+    image = tf.image.resize(image, (IMG_HEIGHT, IMG_WIDTH))
+    image = image / 255.0
+    return image, label
+
+train_ds = train_ds.map(preprocess).shuffle(1000).batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
+val_ds = val_ds.map(preprocess).batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
+
+# =========================
+# 3. Build CNN Model
+# =========================
+model = Sequential([
+    Conv2D(32, (3,3), activation='relu', input_shape=(IMG_HEIGHT, IMG_WIDTH, 3)),
+    MaxPooling2D(2,2),
+
+    Conv2D(64, (3,3), activation='relu'),
+    MaxPooling2D(2,2),
+
+    Conv2D(128, (3,3), activation='relu'),
+    MaxPooling2D(2,2),
+
+    Flatten(),
+    Dense(128, activation='relu'),
+    Dropout(0.5),
+    Dense(1, activation='sigmoid')
+])
+
+# =========================
+# 4. Compile Model
+# =========================
+model.compile(
+    optimizer='adam',
+    loss='binary_crossentropy',
+    metrics=['accuracy']
+)
+
+# =========================
+# 5. Train Model
+# =========================
+EPOCHS = 10
+
+history = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=EPOCHS
+)
+
+# =========================
+# 6. Save Model
+# =========================
+model.save("dogs_vs_cats_cnn.keras")
+
+# =========================
+# 7. Test with One Validation Image
+# =========================
+for images, labels in val_ds.take(1):
+    prediction = model.predict(images[:1])
+    print("Dog 🐶" if prediction[0][0] > 0.5 else "Cat 🐱")
